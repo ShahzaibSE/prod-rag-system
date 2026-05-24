@@ -27,7 +27,10 @@ class IngestionJob(Base):
         ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True
     )
     status: Mapped[JobStatus] = mapped_column(
-        Enum(JobStatus, name="job_status"), nullable=False, default=JobStatus.PENDING, index=True
+        Enum(JobStatus, name="job_status", create_type=False),
+        nullable=False,
+        default=JobStatus.PENDING,
+        index=True,
     )
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     error_type: Mapped[str | None] = mapped_column(String(128), nullable=True)

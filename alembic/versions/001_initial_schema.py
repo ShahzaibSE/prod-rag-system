@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "001"
 down_revision: str | None = None
@@ -81,41 +82,26 @@ def upgrade() -> None:
     op.create_index("ix_chunks_content_hash", "chunks", ["content_hash"])
     op.create_index("ix_chunks_embedding_model_version", "chunks", ["embedding_model_version"])
 
-    job_status_enum = sa.Enum("PENDING", "PROCESSING", "COMPLETED", "FAILED", name="job_status")
-    job_status_enum.create(op.get_bind())
+    # Create enum and table using raw SQL to avoid SQLAlchemy enum auto-creation issues
+    op.execute("CREATE TYPE job_status AS ENUM ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED')")
 
-    op.create_table(
-        "ingestion_jobs",
-        sa.Column("id", sa.UUID(), nullable=False),
-        sa.Column("document_id", sa.UUID(), nullable=False),
-        sa.Column(
-            "status",
-            sa.Enum("PENDING", "PROCESSING", "COMPLETED", "FAILED", name="job_status"),
-            nullable=False,
-            server_default="PENDING",
-        ),
-        sa.Column("error_message", sa.Text(), nullable=True),
-        sa.Column("error_type", sa.String(128), nullable=True),
-        sa.Column("retry_count", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("correlation_id", sa.String(64), nullable=True),
-        sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
-            nullable=False,
-        ),
-        sa.Column(
-            "updated_at",
-            sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
-            nullable=False,
-        ),
-        sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
-        sa.ForeignKeyConstraint(["document_id"], ["documents.id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("id"),
-    )
-    op.create_index("ix_ingestion_jobs_document_id", "ingestion_jobs", ["document_id"])
-    op.create_index("ix_ingestion_jobs_status", "ingestion_jobs", ["status"])
+    op.execute("""
+        CREATE TABLE ingestion_jobs (
+            id UUID PRIMARY KEY,
+            document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+            status job_status NOT NULL DEFAULT 'PENDING',
+            error_message TEXT,
+            error_type VARCHAR(128),
+            retry_count INTEGER NOT NULL DEFAULT 0,
+            correlation_id VARCHAR(64),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            completed_at TIMESTAMPTZ
+        )
+    """)
+
+    op.execute("CREATE INDEX ix_ingestion_jobs_document_id ON ingestion_jobs(document_id)")
+    op.execute("CREATE INDEX ix_ingestion_jobs_status ON ingestion_jobs(status)")
 
 
 def downgrade() -> None:
