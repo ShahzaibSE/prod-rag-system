@@ -1,6 +1,6 @@
 # Project Memory
 
-**Last Updated**: 2026-05-23
+**Last Updated**: 2026-05-24
 
 **Note**: This file was created retroactively by analyzing the existing codebase. Dates marked [RETROACTIVE] are inferred from git history or estimated.
 
@@ -361,6 +361,8 @@ def _persist(self) -> None:
 11. **Generation seed=42**: Deterministic LLM output for reproducibility. Set in `app/core/config.py`. Disable by setting `generation_seed: null`.
 
 12. **Strict schema validation**: `generation_reject_malformed_output=True` by default. Malformed LLM output raises error instead of returning fallback.
+
+13. **Asyncpg enum creation requires raw SQL**: SQLAlchemy's `Enum.create(checkfirst=True)` does NOT work with asyncpg driver. Use raw SQL `op.execute("CREATE TYPE ... AS ENUM (...)")` in migrations and set `create_type=False` on model Enum columns. See `alembic/versions/001_initial_schema.py` for pattern.
 
 ---
 
