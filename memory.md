@@ -1,6 +1,6 @@
 # Project Memory
 
-**Last Updated**: 2026-05-24
+**Last Updated**: 2026-06-13
 
 **Note**: This file was created retroactively by analyzing the existing codebase. Dates marked [RETROACTIVE] are inferred from git history or estimated.
 
@@ -332,7 +332,7 @@ def _persist(self) -> None:
     tmp_path.replace(self._index_path)  # atomic rename
 ```
 
-**Gotcha**: Rebuild from DB requires `embedding_vector` column populated; if embeddings not stored, manual re-embedding required.
+**Gotcha**: `_rebuild_from_db()` is currently a stub — it only calls `_create_new_index()` and does NOT reload embeddings from the PostgreSQL `chunks` table. On corrupt index, all previously indexed vectors are dropped silently. Recovery requires a full manual re-index via `FAISSManager.rebuild_from_embeddings()`. See R2 in `docs/architecture/rag-ingestion-pipeline.md`.
 
 ---
 
@@ -364,6 +364,16 @@ def _persist(self) -> None:
 
 13. **Asyncpg enum creation requires raw SQL**: SQLAlchemy's `Enum.create(checkfirst=True)` does NOT work with asyncpg driver. Use raw SQL `op.execute("CREATE TYPE ... AS ENUM (...)")` in migrations and set `create_type=False` on model Enum columns. See `alembic/versions/001_initial_schema.py` for pattern.
 
+14. **Orphaned PENDING jobs on queue failure**: `IngestionService` commits Document + Job to PostgreSQL before writing to Redis. If `RPUSH rag:queue:ingestion` fails after commit, the job row exists with `status=PENDING` but no worker will ever dequeue it. No reconciliation loop exists. See R1 in `docs/architecture/rag-ingestion-pipeline.md`.
+
+15. **FAISS exceptions are silently swallowed in the worker**: In `process_ingestion_job`, the `try/except` around FAISS `add_vectors` logs a `WARNING` and continues — it does NOT abort the chunk loop. Chunks end up in PostgreSQL without a `faiss_index_id` and are permanently non-retrievable until a manual re-index. See R3 in `docs/architecture/rag-ingestion-pipeline.md`.
+
+16. **No content size guard on Redis queue payload**: The full document content string is serialized into the `RPUSH` payload. No maximum size check is performed. Large documents can exceed `maxmemory` limits silently. See R4 in `docs/architecture/rag-ingestion-pipeline.md`.
+
+17. **`rag:job:{job_id}` key is defined but never written**: `app/cache/keys.py` defines `job_state_key()` returning `rag:job:{job_id}`, but no ingestion code writes to this key. It appears to be a placeholder for a future job-state caching feature. Do not assume it contains current job state.
+
+18. **`_next_id` in-memory only**: `FAISSManager._next_id` is initialized from `index.ntotal` on load, which is correct when the persisted index is current. If `faiss_persist_after_writes=False`, vectors added since the last persist are lost on restart and `_next_id` will collide with orphaned FAISS IDs. See R5 in `docs/architecture/rag-ingestion-pipeline.md`.
+
 ---
 
 ## Performance Baselines
@@ -376,6 +386,14 @@ def _persist(self) -> None:
 | Generation latency | TO BE MEASURED | p50/p95/p99 end-to-end (retrieval + LLM) |
 | FAISS index size | TO BE MEASURED | Bytes per 1000 chunks (1536-dim embeddings) |
 | Redis memory | TO BE MEASURED | Bytes per cached embedding |
+
+---
+
+## Architecture Documents
+
+| Document           | Path                                           | Description                                                                                                                                                       |
+|--------------------|------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Ingestion Pipeline | `docs/architecture/rag-ingestion-pipeline.md` | Full 20-step pipeline map, Mermaid diagrams, DB/Redis/FAISS interaction tables, 8 architectural risks, 14 failure points. Generated 2026-06-13 at commit `2a0110b`. |
 
 ---
 

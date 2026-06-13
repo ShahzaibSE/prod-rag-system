@@ -1,8 +1,8 @@
 # Project State
 
-**Last Updated**: 2026-05-24
+**Last Updated**: 2026-06-13
 
-**Current Phase**: Development Complete - Ready for API Key
+**Current Phase**: Development Complete - Documentation Phase
 
 **Active Branch**: main
 
@@ -10,11 +10,11 @@
 
 ## Current Task
 
-**Task**: System Verification & Testing
+**Task**: Architecture Documentation
 
 **Status**: Complete
 
-**Result**: All core infrastructure verified and working. API server running.
+**Result**: Full ingestion pipeline analysis completed and written to `docs/architecture/rag-ingestion-pipeline.md`. 8 architectural risks and 7 open ambiguities documented.
 
 **Subtasks**:
 - [x] Check environment setup (dependencies synced, .env created, Docker compose created)
@@ -23,6 +23,10 @@
 - [x] Run test suite (98/98 tests passed in 0.86s)
 - [x] Start API server (running on http://localhost:8000)
 - [x] Test endpoints (/health, /ingest, /jobs working)
+- [x] Map complete ingestion pipeline (20 steps, Graphify analysis)
+- [x] Create `docs/architecture/rag-ingestion-pipeline.md` (Mermaid diagrams, risk register, failure points, observability map)
+- [x] Update memory.md with 6 new gotchas and architecture document index
+- [x] Update state.md
 
 ---
 
@@ -53,9 +57,12 @@ None (working tree clean, `.env` excluded via `.gitignore`)
 
 ## Next Actions
 
-- [ ] Add OpenAI API key to `.env` file (required for embeddings/generation)
+- [ ] Add OpenAI API key to `.env` file (required for embeddings/generation) — **primary blocker**
+- [ ] Start background worker: `uv run python -m app.workers.ingestion_worker`
 - [ ] Test full E2E flow: ingest → query → generate
-- [ ] Start background worker for job processing
+- [ ] Address R1: implement reconciliation for orphaned PENDING jobs
+- [ ] Address R2: implement `_rebuild_from_db()` to reload embeddings from PostgreSQL `chunks` table
+- [ ] Address R3: treat FAISS `add_vectors` failure as job-fatal (not silent skip)
 - [ ] Measure performance baselines (all "TO BE MEASURED" in memory.md)
 
 ---
@@ -68,6 +75,9 @@ None (working tree clean, `.env` excluded via `.gitignore`)
 - [x] Codebase assessment confirming MVP completeness (2026-05-24)
 - [x] System verification: tests, infrastructure, migrations, API (2026-05-24)
 - [x] Committed infrastructure changes: asyncpg fix, docker-compose (2026-05-24)
+- [x] Full ingestion pipeline analysis via Graphify knowledge graph (2026-06-13)
+- [x] Created `docs/architecture/rag-ingestion-pipeline.md` — 20-step pipeline, 2 Mermaid diagrams, 14 failure points, 8 architectural risks, 7 open ambiguities (2026-06-13)
+- [x] Updated memory.md: 6 new gotchas (R1–R5, unused key), corrected FAISS rebuild stub description, added Architecture Documents index (2026-06-13)
 
 ---
 
